@@ -1,8 +1,10 @@
 RCCA Workflow Package
 =====================
 
-This repository's new product code under `rcca_workflow/` and `gui/` is developed
-independently of the ICET-SQS GUI fork.
+`rcca_workflow/`, `gui/`, and `ex_scripts/` are licensed under the MIT License
+in the repository root `LICENSE`, unless a subdirectory states otherwise.
+
+This product code is developed independently of the ICET-SQS GUI fork.
 
 `legacy_icet_sqs/` retains the previous Streamlit ICET-SQS application (MIT),
 originally by Miroslav Lebeda / IMPLANT Team (CTU Prague). See

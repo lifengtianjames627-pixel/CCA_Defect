@@ -1,3 +1,6 @@
+# Cursor IDE (local agent/plans — do not commit)
+.cursor/
+
 __pycache__/
 *.py[cod]
 *.egg-info/
