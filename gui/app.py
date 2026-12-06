@@ -125,6 +125,21 @@ def build_family_from_ui() -> Family:
     )
 
 
+def _load_demo_wtacrv() -> None:
+    """Reset Family tab to DEFAULT_WTACRV (via on_click — before keyed widgets run)."""
+    st.session_state.family_rows = [
+        {
+            "symbol": e.symbol,
+            "mass": e.mass,
+            "mu_eV": e.mu_eV,
+            "fraction": e.fraction,
+        }
+        for e in DEFAULT_WTACRV.elements
+    ]
+    st.session_state.family_name = DEFAULT_WTACRV.name
+    st.session_state.potential_id = DEFAULT_WTACRV.potential_id
+
+
 def page_family() -> None:
     st.subheader("Family & runtime")
     st.caption(
@@ -142,19 +157,11 @@ def page_family() -> None:
     with c2:
         st.text_input("LAMMPS binary (LMP)", key="lmp")
         st.text_input("MPI launcher (MPIRUN)", key="mpirun")
-        if st.button("Load demo W–Ta–Cr–V", use_container_width=True):
-            st.session_state.family_rows = [
-                {
-                    "symbol": e.symbol,
-                    "mass": e.mass,
-                    "mu_eV": e.mu_eV,
-                    "fraction": e.fraction,
-                }
-                for e in DEFAULT_WTACRV.elements
-            ]
-            st.session_state.family_name = DEFAULT_WTACRV.name
-            st.session_state.potential_id = DEFAULT_WTACRV.potential_id
-            st.rerun()
+        st.button(
+            "Load demo W–Ta–Cr–V",
+            use_container_width=True,
+            on_click=_load_demo_wtacrv,
+        )
 
     st.markdown("**Elements** (fractions should sum to 1; slight drift is auto-normalized)")
     edited = st.data_editor(
