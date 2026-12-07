@@ -22,12 +22,7 @@ from rcca_workflow.pack import PackRequest, emit_pack, zip_pack  # noqa: E402
 from rcca_workflow.potential import PotentialRef, resolve_potential_for_emit  # noqa: E402
 from rcca_workflow.stages.sqs import default_cif_path  # noqa: E402
 from gui.structure_view import show_structure  # noqa: E402
-from gui.lattice_search import (  # noqa: E402
-    fetch_cod_cif,
-    fetch_mp_cif,
-    search_cod_elements,
-    search_mp_formula,
-)
+from gui.lattice_search import PROTOTYPES, fetch_cif, search_databases  # noqa: E402
 
 
 st.set_page_config(page_title="RCCA Workflow", page_icon="⚗️", layout="wide")
@@ -258,65 +253,67 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
         name = st.session_state.get("sqs_cif_name") or default_cif_path().name
         st.caption(f"Active lattice: `{name}`")
 
-        with st.expander("Or search a database (COD / Materials Project)", expanded=False):
+        with st.expander("Search structures online", expanded=False):
             st.caption(
-                "Same idea as the ICET-SQS / SimplySQS apps (M. Lebeda et al.): "
-                "pick a structure online, then edit SQS settings below. "
-                "COD needs no key. Materials Project needs your own API key "
-                "(it is not stored in this repository). AFLOW search stays in "
-                "`legacy_icet_sqs/`."
+                "Pick one or more databases, then describe the crystal the way SimplySQS does "
+                "(M. Lebeda et al.). COD and MC3D need no key. Materials Project uses your API key. "
+                "AFLOW remains in `legacy_icet_sqs/`."
             )
-            db = st.radio("Database", ["COD", "Materials Project"], horizontal=True, key="db_choice")
-            if db == "COD":
-                st.text_input(
-                    "Elements, space-separated (exact set)",
-                    key="cod_elements",
-                    placeholder="W   or   Mo Nb Ta",
-                )
-                if st.button("Search COD"):
-                    try:
-                        elems = str(st.session_state.cod_elements).split()
-                        st.session_state.cod_hits = search_cod_elements(elems, limit=15)
-                    except Exception as exc:  # noqa: BLE001
-                        st.session_state.cod_hits = []
-                        st.error(str(exc))
-                hits = st.session_state.get("cod_hits") or []
-                if hits:
-                    labels = []
-                    for hit in hits:
-                        fid = str(hit.get("file", ""))
-                        formula = hit.get("formula", "")
-                        sg = hit.get("sg", "")
-                        labels.append(f"{fid}  {formula}  {sg}")
-                    choice = st.selectbox("COD hit", labels, key="cod_choice")
-                    if st.button("Use this COD structure"):
-                        fid = choice.split()[0]
-                        cif = fetch_cod_cif(fid)
-                        st.session_state.sqs_cif_upload = cif
-                        st.session_state.sqs_cif_name = f"cod_{fid}.cif"
-                        st.rerun()
+            databases = st.multiselect(
+                "Databases",
+                ["COD", "MC3D", "Materials Project"],
+                default=["COD", "MC3D"],
+                key="db_selected",
+            )
+            mode = st.radio(
+                "Search by",
+                ["Elements", "Structure ID", "Space group + elements", "Formula", "Search mineral"],
+                horizontal=True,
+                key="db_mode",
+            )
+            limit = st.number_input("Max hits per database", min_value=1, max_value=40, value=15, key="db_limit")
+            if mode == "Elements":
+                st.text_input("Elements", key="db_elements", placeholder="Na Cl")
+            elif mode == "Formula":
+                st.text_input("Formula", key="db_formula", placeholder="NaCl or Na Cl")
+            elif mode == "Structure ID":
+                st.text_input("ID", key="db_struct_id", placeholder="cod_9008469, mp-91, or an MC3D id")
+            elif mode == "Space group + elements":
+                st.text_input("Elements", key="db_elements", placeholder="W")
+                st.text_input("Space-group number", key="db_sg", placeholder="229")
             else:
+                st.selectbox("Prototype", list(PROTOTYPES), key="db_proto")
+            if "Materials Project" in databases:
                 st.text_input("MP API key", type="password", key="mp_api_key")
-                st.text_input("Formula", key="mp_formula", placeholder="W")
-                if st.button("Search Materials Project"):
-                    try:
-                        st.session_state.mp_hits = search_mp_formula(
-                            str(st.session_state.mp_api_key),
-                            str(st.session_state.mp_formula),
-                        )
-                    except Exception as exc:  # noqa: BLE001
-                        st.session_state.mp_hits = []
-                        st.error(str(exc))
-                mp_hits = st.session_state.get("mp_hits") or []
-                if mp_hits:
-                    labels = [f"{row['material_id']}  {row['formula']}" for row in mp_hits]
-                    choice = st.selectbox("MP hit", labels, key="mp_choice")
-                    if st.button("Use this MP structure"):
-                        mid = choice.split()[0]
-                        cif = fetch_mp_cif(str(st.session_state.mp_api_key), mid)
-                        st.session_state.sqs_cif_upload = cif
-                        st.session_state.sqs_cif_name = f"{mid}.cif"
-                        st.rerun()
+            if st.button("Search selected databases", type="primary"):
+                try:
+                    st.session_state.db_hits = search_databases(
+                        databases,
+                        mode,
+                        elements=str(st.session_state.get("db_elements", "")),
+                        formula=str(st.session_state.get("db_formula", "")),
+                        structure_id=str(st.session_state.get("db_struct_id", "")),
+                        space_group=str(st.session_state.get("db_sg", "")),
+                        prototype=str(st.session_state.get("db_proto", "")),
+                        mp_api_key=str(st.session_state.get("mp_api_key", "")),
+                        limit=int(limit),
+                    )
+                    if not st.session_state.db_hits:
+                        st.warning("No structures matched.")
+                except Exception as exc:  # noqa: BLE001
+                    st.session_state.db_hits = []
+                    st.error(str(exc))
+            found = st.session_state.get("db_hits") or []
+            if found:
+                labels = [hit.label for hit in found]
+                choice = st.selectbox("Result", labels, key="db_hit_choice")
+                if st.button("Use this structure"):
+                    hit = next(h for h in found if h.label == choice)
+                    cif = fetch_cif(hit, mp_api_key=str(st.session_state.get("mp_api_key", "")))
+                    st.session_state.sqs_cif_upload = cif
+                    safe = hit.record_id.replace("/", "_")
+                    st.session_state.sqs_cif_name = f"{hit.source.lower()}_{safe}.cif"
+                    st.rerun()
     with right:
         st.markdown("**Preview**")
         show_structure(src, suffix=suffix or ".cif")

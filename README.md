@@ -20,5 +20,5 @@ pip install -r requirements.txt
 streamlit run gui/app.py
 ```
 
-Materials Project search also needs `pip install mp-api` and an API key you paste in the app. COD search uses only `requests`.
+Materials Project search also needs `pip install mp-api pymatgen` and an API key. COD and MC3D use `requests`; MC3D CIF export needs `pymatgen` (already required via ASE's usual stack — install `pymatgen` if the CIF step complains).
 
