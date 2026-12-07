@@ -239,19 +239,13 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
             "CIF or POSCAR (optional)",
             type=["cif", "vasp", "poscar"],
             key="sqs_uploader",
-            help="Leave empty to use the bundled bcc W CIF (mp-91 style template).",
+            help="Choosing a file does not start SQS. Press Load structure.",
         )
-        if uploaded is not None:
-            st.session_state.sqs_cif_upload = uploaded.getvalue()
-            st.session_state.sqs_cif_name = uploaded.name
-            st.success(f"Using uploaded `{uploaded.name}` in the next pack.")
-        elif st.button("Use bundled bcc W CIF"):
-            st.session_state.sqs_cif_upload = None
-            st.session_state.sqs_cif_name = default_cif_path().name
-            st.rerun()
-        src, suffix = _active_cif()
-        name = st.session_state.get("sqs_cif_name") or default_cif_path().name
-        st.caption(f"Active lattice: `{name}`")
+        st.radio(
+            "What Load structure should send into the SQS script",
+            ["Uploaded file", "Database result", "Bundled bcc W"],
+            key="sqs_load_source",
+        )
 
         with st.expander("Search structures online", expanded=False):
             st.caption(
@@ -306,14 +300,43 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
             found = st.session_state.get("db_hits") or []
             if found:
                 labels = [hit.label for hit in found]
-                choice = st.selectbox("Result", labels, key="db_hit_choice")
-                if st.button("Use this structure"):
-                    hit = next(h for h in found if h.label == choice)
-                    cif = fetch_cif(hit, mp_api_key=str(st.session_state.get("mp_api_key", "")))
-                    st.session_state.sqs_cif_upload = cif
-                    safe = hit.record_id.replace("/", "_")
-                    st.session_state.sqs_cif_name = f"{hit.source.lower()}_{safe}.cif"
+                st.selectbox("Result", labels, key="db_hit_choice")
+
+        if st.button("Load structure", type="primary", use_container_width=True):
+            source = st.session_state.get("sqs_load_source", "Uploaded file")
+            try:
+                if source == "Uploaded file":
+                    if uploaded is None:
+                        st.error("Choose a CIF or POSCAR first.")
+                    else:
+                        st.session_state.sqs_cif_upload = uploaded.getvalue()
+                        st.session_state.sqs_cif_name = uploaded.name
+                        st.rerun()
+                elif source == "Database result":
+                    found = st.session_state.get("db_hits") or []
+                    choice = st.session_state.get("db_hit_choice")
+                    hit = next((h for h in found if h.label == choice), None)
+                    if hit is None:
+                        st.error("Search and select a database structure first.")
+                    else:
+                        cif = fetch_cif(hit, mp_api_key=str(st.session_state.get("mp_api_key", "")))
+                        safe = hit.record_id.replace("/", "_")
+                        st.session_state.sqs_cif_upload = cif
+                        st.session_state.sqs_cif_name = f"{hit.source.lower()}_{safe}.cif"
+                        st.rerun()
+                else:
+                    st.session_state.sqs_cif_upload = None
+                    st.session_state.sqs_cif_name = default_cif_path().name
                     st.rerun()
+            except Exception as exc:  # noqa: BLE001
+                st.error(str(exc))
+
+        src, suffix = _active_cif()
+        name = st.session_state.get("sqs_cif_name") or default_cif_path().name
+        if st.session_state.get("sqs_cif_upload") is not None or st.session_state.get("sqs_cif_name"):
+            st.success(f"In the SQS script: `{name}`")
+        else:
+            st.caption(f"Nothing loaded yet. SQS will use `{name}` until you press Load structure.")
     with right:
         st.markdown("**Preview**")
         show_structure(src, suffix=suffix or ".cif")
