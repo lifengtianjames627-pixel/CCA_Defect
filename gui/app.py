@@ -30,10 +30,50 @@ st.set_page_config(page_title="RCCA Workflow", page_icon="⚗️", layout="wide"
 _HERO = """
 <style>
 .rcca-hero {
-  padding: 0.6rem 0 0.2rem 0;
+  background: linear-gradient(115deg, #0F6E6B 0%, #1C8C86 55%, #C4A15A 140%);
+  color: #F7F4EE;
+  border-radius: 16px;
+  padding: 1.15rem 1.4rem 1.05rem 1.4rem;
+  margin-bottom: 0.85rem;
+  box-shadow: 0 8px 22px rgba(15, 110, 107, 0.18);
 }
-.rcca-hero h1 { margin-bottom: 0.15rem; }
+.rcca-kicker {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  opacity: 0.85;
+  margin-bottom: 0.25rem;
+}
+.rcca-hero h1 {
+  color: #F7F4EE;
+  font-size: 1.85rem;
+  margin: 0 0 0.3rem 0;
+  line-height: 1.15;
+}
+.rcca-hero p { margin: 0; font-size: 0.98rem; opacity: 0.95; }
+.stTabs [data-baseweb="tab-list"] { gap: 0.45rem; }
+.stTabs [data-baseweb="tab"] {
+  background: #E5F1F0;
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  color: #0F6E6B;
+}
+.stTabs [aria-selected="true"] {
+  background: #0F6E6B !important;
+  color: #F7F4EE !important;
+}
+div[data-testid="stExpander"] {
+  border: 1px solid #D5E6E4;
+  border-radius: 12px;
+  background: #FBF9F4;
+}
 </style>
+<div class="rcca-hero">
+  <div class="rcca-kicker">Cascade · cluster job pack</div>
+  <h1>RCCA Workflow</h1>
+  <p>Load a lattice, set SQS / aging / defect parameters, then download a job pack.
+  LAMMPS runs on your cluster, not in this browser.</p>
+</div>
 """
 
 
@@ -279,10 +319,9 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
                 st.selectbox("Prototype", list(PROTOTYPES), key="db_proto")
             if "Materials Project" in databases:
                 st.text_input(
-                    "MP API key (optional)",
+                    "MP API key (optional, else use public key)",
                     type="password",
                     key="mp_api_key",
-                    help="Leave blank to use the key shipped with this app.",
                 )
             if st.button("Search selected databases", type="primary"):
                 try:
@@ -562,11 +601,6 @@ def page_export() -> None:
 def main() -> None:
     _init_state()
     st.markdown(_HERO, unsafe_allow_html=True)
-    st.title("RCCA Workflow")
-    st.caption(
-        "Load a lattice → set SQS / aging / defect parameters → download a job pack. "
-        "LAMMPS runs on your cluster, not in this browser."
-    )
     with st.expander("Quick start", expanded=True):
         st.markdown(
             """
