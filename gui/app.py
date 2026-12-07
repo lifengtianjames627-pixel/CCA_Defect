@@ -250,8 +250,8 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
         with st.expander("Search structures online", expanded=False):
             st.caption(
                 "Pick one or more databases, then describe the crystal the way SimplySQS does "
-                "(M. Lebeda et al.). COD and MC3D need no key. Materials Project uses your API key. "
-                "AFLOW remains in `legacy_icet_sqs/`."
+                "(M. Lebeda et al.). COD and MC3D need no key. Materials Project uses the key already "
+                "in `legacy_icet_sqs/` unless you type your own. AFLOW remains in `legacy_icet_sqs/`."
             )
             databases = st.multiselect(
                 "Databases",
@@ -278,7 +278,12 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
             else:
                 st.selectbox("Prototype", list(PROTOTYPES), key="db_proto")
             if "Materials Project" in databases:
-                st.text_input("MP API key", type="password", key="mp_api_key")
+                st.text_input(
+                    "MP API key (optional)",
+                    type="password",
+                    key="mp_api_key",
+                    help="Leave blank to use the key shipped with this app.",
+                )
             if st.button("Search selected databases", type="primary"):
                 try:
                     st.session_state.db_hits = search_databases(

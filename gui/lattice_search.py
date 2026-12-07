@@ -20,6 +20,9 @@ import requests
 _COD = "https://www.crystallography.net/cod"
 _MC3D = "https://optimade.materialscloud.org/main/mc3d-pbesol-v1/v1/structures"
 _HEADERS = {"User-Agent": "RCCA-Workflow/0.1 (structure search; research)"}
+# Same key already published in legacy_icet_sqs/st_trans.py so a hosted page can search MP
+# without asking every visitor. A key typed in the GUI overrides this.
+_DEFAULT_MP_API_KEY = "UtfGa1BUI3RlWYVwfpMco2jVt8ApHOye"
 
 PROTOTYPES: dict[str, dict[str, str]] = {
     "bcc W (Im-3m)": {"elements": "W", "sg": "229"},
@@ -194,9 +197,15 @@ def _mc3d_cif(record_id: str) -> bytes:
     return str(CifWriter(structure)).encode("utf-8")
 
 
-def _search_mp(mode, elems, formula, structure_id, space_group, api_key, limit) -> list[LatticeHit]:
-    if not api_key.strip():
+def _mp_key(api_key: str) -> str:
+    key = (api_key or "").strip() or _DEFAULT_MP_API_KEY
+    if not key:
         raise ValueError("Materials Project needs an API key")
+    return key
+
+
+def _search_mp(mode, elems, formula, structure_id, space_group, api_key, limit) -> list[LatticeHit]:
+    api_key = _mp_key(api_key)
     try:
         from mp_api.client import MPRester
     except ImportError as exc:
@@ -221,7 +230,7 @@ def _search_mp(mode, elems, formula, structure_id, space_group, api_key, limit) 
     else:
         raise ValueError(mode)
 
-    with MPRester(api_key.strip()) as rester:
+    with MPRester(api_key) as rester:
         docs = rester.materials.summary.search(**kwargs)
     hits = []
     for doc in list(docs)[:limit]:
@@ -235,7 +244,7 @@ def _mp_cif(api_key: str, material_id: str) -> bytes:
     from mp_api.client import MPRester
     from pymatgen.io.cif import CifWriter
 
-    with MPRester(api_key.strip()) as rester:
+    with MPRester(_mp_key(api_key)) as rester:
         structure = rester.get_structure_by_material_id(material_id)
     return str(CifWriter(structure)).encode("utf-8")
 
