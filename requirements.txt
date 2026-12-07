@@ -6,3 +6,4 @@ matplotlib>=3.7
 
 # GUI (step 6)
 streamlit>=1.30
+py3Dmol>=2.0

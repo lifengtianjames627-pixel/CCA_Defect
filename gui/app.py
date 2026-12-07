@@ -21,9 +21,19 @@ from rcca_workflow.family import DEFAULT_WTACRV, ElementSpec, Family  # noqa: E4
 from rcca_workflow.pack import PackRequest, emit_pack, zip_pack  # noqa: E402
 from rcca_workflow.potential import PotentialRef, resolve_potential_for_emit  # noqa: E402
 from rcca_workflow.stages.sqs import default_cif_path  # noqa: E402
+from gui.structure_view import show_structure  # noqa: E402
 
 
 st.set_page_config(page_title="RCCA Workflow", page_icon="⚗️", layout="wide")
+
+_HERO = """
+<style>
+.rcca-hero {
+  padding: 0.6rem 0 0.2rem 0;
+}
+.rcca-hero h1 { margin-bottom: 0.15rem; }
+</style>
+"""
 
 
 def _init_state() -> None:
@@ -197,9 +207,55 @@ def page_family() -> None:
             st.warning(f"POT_DIR not ready: {exc}")
 
 
+def _active_cif() -> tuple[Path | bytes, str]:
+    upload = st.session_state.get("sqs_cif_upload")
+    if upload is not None:
+        return upload, Path(st.session_state.get("sqs_cif_name", "upload.cif")).suffix
+    return default_cif_path(), ".cif"
+
+
 def page_stage1() -> None:
     st.subheader("Stage 1 — SQS")
-    st.caption(f"Default CIF template: `{default_cif_path().name}` (bcc W lattice).")
+    with st.expander("How this step works", expanded=False):
+        st.markdown(
+            """
+1. **Load a parent lattice** — upload a CIF/POSCAR, or keep the bundled bcc W cell.
+2. **Check the picture** — the viewer is in the browser (same idea as the ICET-SQS GUI).
+3. **Set supercell, cutoffs, and Monte Carlo length**, then emit the pack.
+4. **Run `01_sqs/run_sqs.py` on a machine with `icet`.** This cloud app only writes the script.
+
+The load-then-edit order follows the ICET-SQS GUI by Miroslav Lebeda / IMPLANT
+(CTU Prague), MIT License (`legacy_icet_sqs/LICENSE`). Full **MP / AFLOW / COD**
+search stays in that archived app so this page stays a job-pack builder.
+Open the finished POSCAR in **OVITO** on your computer for publication figures.
+            """
+        )
+
+    left, right = st.columns([1.1, 1])
+    with left:
+        st.markdown("**1. Parent structure**")
+        uploaded = st.file_uploader(
+            "CIF or POSCAR (optional)",
+            type=["cif", "vasp", "poscar"],
+            key="sqs_uploader",
+            help="Leave empty to use the bundled bcc W CIF (mp-91 style template).",
+        )
+        if uploaded is not None:
+            st.session_state.sqs_cif_upload = uploaded.getvalue()
+            st.session_state.sqs_cif_name = uploaded.name
+            st.success(f"Using uploaded `{uploaded.name}` in the next pack.")
+        elif st.button("Use bundled bcc W CIF"):
+            st.session_state.sqs_cif_upload = None
+            st.session_state.sqs_cif_name = default_cif_path().name
+            st.rerun()
+        src, suffix = _active_cif()
+        name = st.session_state.get("sqs_cif_name") or default_cif_path().name
+        st.caption(f"Active lattice: `{name}`")
+    with right:
+        st.markdown("**Preview**")
+        show_structure(src, suffix=suffix or ".cif")
+
+    st.markdown("**2. SQS settings** (written into `01_sqs/`)")
     c1, c2, c3 = st.columns(3)
     with c1:
         st.text_input("Supercell rep (nx,ny,nz)", key="sqs_rep")
@@ -218,7 +274,15 @@ def page_stage1() -> None:
 
 def page_stage2() -> None:
     st.subheader("Stage 2 — Metropolis aging")
-    st.caption("Auto-wires Stage-1 `poscar_out` when the pack is chained.")
+    with st.expander("How this step works", expanded=False):
+        st.markdown(
+            """
+The pack copies Stage 1 `poscar_out` in as `poscar_in`, relaxes it, then runs
+atom-swap Monte Carlo. **Preview the SQS cell on Stage 1**; after the job
+finishes, open `aged.data` in **OVITO**. This page only sets temperature,
+MPI ranks, and the stop rules that go into `run_metropolis.py`.
+            """
+        )
     c1, c2, c3 = st.columns(3)
     with c1:
         st.number_input("Temperature (K)", min_value=1.0, key="metro_T")
@@ -235,6 +299,15 @@ def page_stage2() -> None:
 
 def page_stage3() -> None:
     st.subheader("Stage 3 — Vacancy & SIA")
+    with st.expander("How this step works", expanded=False):
+        st.markdown(
+            """
+Both drivers start from Metropolis `aged.data`. Vacancy samples sites and
+writes `v_form_e.csv`. SIA inserts one extra atom, anneals, and records
+formation energy plus an **element-pair** label (not dumbbell geometry).
+Inspect relaxed cells in **OVITO**; this app does not render LAMMPS trajectories.
+            """
+        )
     st.caption(
         "Both stages chain from Metropolis `aged.data`. "
         "SIA labels **element pairs only** (no octahedral / ⟨hkl⟩ geometry)."
@@ -259,7 +332,7 @@ def page_stage3() -> None:
 
 def _sqs_params() -> dict:
     rep = _parse_rep(st.session_state.sqs_rep)
-    return {
+    params = {
         "supercell_rep": rep,
         "target_total_atoms": 2 * rep[0] * rep[1] * rep[2],
         "cutoffs": _parse_cutoffs(st.session_state.sqs_cutoffs),
@@ -268,6 +341,15 @@ def _sqs_params() -> dict:
         "plateau_idle_sec": float(st.session_state.sqs_plateau),
         "checkpoint_sec": int(st.session_state.sqs_ckpt),
     }
+    blob = st.session_state.get("sqs_cif_upload")
+    if blob:
+        upload_dir = ROOT / "packs" / "_gui_uploads"
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        name = Path(str(st.session_state.get("sqs_cif_name") or "upload.cif")).name
+        dest = upload_dir / name
+        dest.write_bytes(blob)
+        params["cif_in"] = str(dest)
+    return params
 
 
 def _metro_params() -> dict:
@@ -378,11 +460,26 @@ def page_export() -> None:
 
 def main() -> None:
     _init_state()
+    st.markdown(_HERO, unsafe_allow_html=True)
     st.title("RCCA Workflow")
     st.caption(
-        "Configure family → stages → emit a chained local job pack "
-        "(SQS → Metropolis → Vacancy / SIA). SIA: element-pair labels only."
+        "Load a lattice → set SQS / aging / defect parameters → download a job pack. "
+        "LAMMPS runs on your cluster, not in this browser."
     )
+    with st.expander("Quick start", expanded=True):
+        st.markdown(
+            """
+| Step | What you do here | What you do on the cluster |
+| --- | --- | --- |
+| Family | Elements, fractions, **POT_DIR** (Linux path is fine) | Folder must contain one `.tabgap` and one `.eam.fs` |
+| Stage 1 | Upload CIF or use bcc W, set supercell | `python 01_sqs/run_sqs.py` (needs `icet`) |
+| Stage 2–3 | Temperature, samples, anneal length | `run_metropolis.py`, then vacancy / SIA |
+| Export | **Emit job pack** → **Download zip** | Unzip and run in order |
+
+SQS file loading follows the ICET-SQS GUI (Miroslav Lebeda, IMPLANT / CTU Prague, **MIT**).
+See `NOTICE` and `legacy_icet_sqs/LICENSE`.
+            """
+        )
 
     tabs = st.tabs(["Family", "Stage 1 SQS", "Stage 2 Metropolis", "Stage 3 Defects", "Pack export"])
     with tabs[0]:
