@@ -22,6 +22,12 @@ from rcca_workflow.pack import PackRequest, emit_pack, zip_pack  # noqa: E402
 from rcca_workflow.potential import PotentialRef, resolve_potential_for_emit  # noqa: E402
 from rcca_workflow.stages.sqs import default_cif_path  # noqa: E402
 from gui.structure_view import show_structure  # noqa: E402
+from gui.lattice_search import (  # noqa: E402
+    fetch_cod_cif,
+    fetch_mp_cif,
+    search_cod_elements,
+    search_mp_formula,
+)
 
 
 st.set_page_config(page_title="RCCA Workflow", page_icon="⚗️", layout="wide")
@@ -251,6 +257,66 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
         src, suffix = _active_cif()
         name = st.session_state.get("sqs_cif_name") or default_cif_path().name
         st.caption(f"Active lattice: `{name}`")
+
+        with st.expander("Or search a database (COD / Materials Project)", expanded=False):
+            st.caption(
+                "Same idea as the ICET-SQS / SimplySQS apps (M. Lebeda et al.): "
+                "pick a structure online, then edit SQS settings below. "
+                "COD needs no key. Materials Project needs your own API key "
+                "(it is not stored in this repository). AFLOW search stays in "
+                "`legacy_icet_sqs/`."
+            )
+            db = st.radio("Database", ["COD", "Materials Project"], horizontal=True, key="db_choice")
+            if db == "COD":
+                st.text_input(
+                    "Elements, space-separated (exact set)",
+                    key="cod_elements",
+                    placeholder="W   or   Mo Nb Ta",
+                )
+                if st.button("Search COD"):
+                    try:
+                        elems = str(st.session_state.cod_elements).split()
+                        st.session_state.cod_hits = search_cod_elements(elems, limit=15)
+                    except Exception as exc:  # noqa: BLE001
+                        st.session_state.cod_hits = []
+                        st.error(str(exc))
+                hits = st.session_state.get("cod_hits") or []
+                if hits:
+                    labels = []
+                    for hit in hits:
+                        fid = str(hit.get("file", ""))
+                        formula = hit.get("formula", "")
+                        sg = hit.get("sg", "")
+                        labels.append(f"{fid}  {formula}  {sg}")
+                    choice = st.selectbox("COD hit", labels, key="cod_choice")
+                    if st.button("Use this COD structure"):
+                        fid = choice.split()[0]
+                        cif = fetch_cod_cif(fid)
+                        st.session_state.sqs_cif_upload = cif
+                        st.session_state.sqs_cif_name = f"cod_{fid}.cif"
+                        st.rerun()
+            else:
+                st.text_input("MP API key", type="password", key="mp_api_key")
+                st.text_input("Formula", key="mp_formula", placeholder="W")
+                if st.button("Search Materials Project"):
+                    try:
+                        st.session_state.mp_hits = search_mp_formula(
+                            str(st.session_state.mp_api_key),
+                            str(st.session_state.mp_formula),
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        st.session_state.mp_hits = []
+                        st.error(str(exc))
+                mp_hits = st.session_state.get("mp_hits") or []
+                if mp_hits:
+                    labels = [f"{row['material_id']}  {row['formula']}" for row in mp_hits]
+                    choice = st.selectbox("MP hit", labels, key="mp_choice")
+                    if st.button("Use this MP structure"):
+                        mid = choice.split()[0]
+                        cif = fetch_mp_cif(str(st.session_state.mp_api_key), mid)
+                        st.session_state.sqs_cif_upload = cif
+                        st.session_state.sqs_cif_name = f"{mid}.cif"
+                        st.rerun()
     with right:
         st.markdown("**Preview**")
         show_structure(src, suffix=suffix or ".cif")

@@ -1,7 +1,24 @@
-# RCCA Defect Simulation Driver
+# RCCA Defect Workflow
 
-This is inspired by Bracerino's SQS generator. As I work on high-entropy alloys, the streamlit GUI helped me a lot when I first entered the field. I thus had the idea to fork his repository and go further to include downstream steps like Metropolic Monte Carlo aging and V&SIA formation energy collection.
+Job-pack builder for SQS → Metropolis aging → vacancy and SIA formation energies.
+The Streamlit app writes scripts you run on a cluster. It does not run LAMMPS in the browser.
 
-CCA_runner-v1 streamlit app is now deployed. I am actively building the formation energy post-processing step and the migration energy collection step. I plan to develop a linux version later so it can run on the server for those repetitive computational work.
+## Please cite
 
-Enjoy your use!
+If you use the structure-search or SQS GUI ideas:
+
+- **ICET-SQS / SimplySQS interface** — M. Lebeda et al., *SimplySQS: An automated and reproducible workflow for special quasirandom structure generation with ATAT*, Journal of Computational Science, 2026. GUI code: [bracerino/icet-sqs-gui](https://github.com/bracerino/icet-sqs-gui) (MIT). A copy of that app is kept in `legacy_icet_sqs/` with its original `LICENSE`.
+- **ICET** — M. Ångqvist et al., *ICET – A Python library for constructing and sampling alloy cluster expansions*, Advanced Theory and Simulations **2**, 1900015 (2019).
+- **COD** structures are [CC0](https://www.crystallography.net/cod/). **Materials Project** data, if you download it with your API key, is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+This repository's own `rcca_workflow/` and `gui/` code is MIT (`LICENSE`).
+
+## Run the GUI
+
+```bash
+pip install -r requirements.txt
+streamlit run gui/app.py
+```
+
+Materials Project search also needs `pip install mp-api` and an API key you paste in the app. COD search uses only `requests`.
+

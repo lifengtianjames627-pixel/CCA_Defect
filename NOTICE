@@ -8,7 +8,15 @@ This product code is developed independently of the ICET-SQS GUI fork.
 
 `legacy_icet_sqs/` retains the previous Streamlit ICET-SQS application (MIT),
 originally by Miroslav Lebeda / IMPLANT Team (CTU Prague). See
-`legacy_icet_sqs/LICENSE`.
+`legacy_icet_sqs/LICENSE`. Cite that interface as:
+
+  M. Lebeda et al., SimplySQS: An automated and reproducible workflow for
+  special quasirandom structure generation with ATAT, J. Comput. Sci., 2026.
+
+COD element-search parameters in `gui/lattice_search.py` follow that GUI
+(`el1`…, `strictmin`, `strictmax` on the COD result API). The AFLOW client
+is not reimplemented here. ICET itself should be cited as Ångqvist et al.,
+Adv. Theory Simul. 2, 1900015 (2019).
 
 `ex_scripts/` holds frozen method examples (SQS / Metropolis / vacancy / SIA)
 used as the scientific source of truth for porting. They are not the ICET-SQS
