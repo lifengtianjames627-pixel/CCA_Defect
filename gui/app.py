@@ -346,6 +346,11 @@ finishes, open `aged.data` in **OVITO**. This page only sets temperature,
 MPI ranks, and the stop rules that go into `run_metropolis.py`.
             """
         )
+    st.image(
+        str(ROOT / "gui" / "assets" / "metropolis_swap.jpg"),
+        caption="One accepted swap: the corner W and the neighbouring Ta exchange sites. Static figure, not a live viewer.",
+        use_container_width=True,
+    )
     c1, c2, c3 = st.columns(3)
     with c1:
         st.number_input("Temperature (K)", min_value=1.0, key="metro_T")
@@ -374,6 +379,11 @@ Inspect relaxed cells in **OVITO**; this app does not render LAMMPS trajectories
     st.caption(
         "Both stages chain from Metropolis `aged.data`. "
         "SIA labels **element pairs only** (no octahedral / ⟨hkl⟩ geometry)."
+    )
+    st.image(
+        str(ROOT / "gui" / "assets" / "formation_pairs.jpg"),
+        caption="Left: a vacant site. Right: Cr–V, W–Ta, and Mo–Nb pairs. Colors label chemistry only.",
+        use_container_width=True,
     )
     left, right = st.columns(2)
     with left:
