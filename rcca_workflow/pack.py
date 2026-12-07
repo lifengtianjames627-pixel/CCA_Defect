@@ -9,7 +9,12 @@ from pathlib import Path
 from typing import Any, Optional
 
 from .family import Family
-from .potential import PotentialRef, ResolvedPotential, resolve_potential, write_lockfile
+from .potential import (
+    PotentialRef,
+    ResolvedPotential,
+    resolve_potential_for_emit,
+    write_lockfile,
+)
 from .stages.base import StageConfig, StageContext
 from .stages.metropolis import MetropolisStage
 from .stages.sia import SiaStage
@@ -50,7 +55,9 @@ def _resolve_pot(req: PackRequest) -> Optional[ResolvedPotential]:
         return req.potential
     if req.pot_dir is None:
         return None
-    return resolve_potential(PotentialRef(pot_dir=Path(req.pot_dir), family_name=req.family.name))
+    return resolve_potential_for_emit(
+        PotentialRef(pot_dir=Path(req.pot_dir), family_name=req.family.name)
+    )
 
 
 def write_pack_readme(pack_dir: Path, req: PackRequest, stage_dirs: dict[str, Path]) -> Path:
@@ -75,7 +82,8 @@ def write_pack_readme(pack_dir: Path, req: PackRequest, stage_dirs: dict[str, Pa
         "## How to run on a cluster",
         "",
         "1. Activate an environment with `icet` (Stage 1), ASE, and a LAMMPS binary that has `tabgap` + `atom/swap`.",
-        "2. Set `POT_DIR` to a directory with exactly one `.tabgap` and one `.eam.fs` (or use the paths already in each `manifest.json`).",
+        "2. On the compute host, set `POT_DIR` (or use the path already in each `manifest.json` / `potential.lock.json`). "
+        "That directory must contain exactly one `.tabgap` and one `.eam.fs` when you run the drivers.",
         "3. Run stages in order:",
         "",
     ]
@@ -198,7 +206,7 @@ def emit_pack(req: PackRequest) -> PackResult:
                 "stages": {k: str(v.name) for k, v in stage_dirs.items()},
                 "lmp": req.lmp,
                 "mpirun": req.mpirun,
-                "pot_dir": str(pot.pot_dir) if pot else None,
+                "pot_dir": pot.pot_dir_for_jobs() if pot else None,
             },
             indent=2,
         )

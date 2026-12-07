@@ -64,6 +64,33 @@ class TestPackEmit(unittest.TestCase):
             self.assertTrue(z.is_file())
             self.assertGreater(z.stat().st_size, 100)
 
+    def test_emit_with_deferred_pot_dir(self) -> None:
+        """Streamlit Cloud: POT_DIR path is recorded even when absent on the host."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pack_dir = root / "cloud_pack"
+            pot_path = "/home/lammpsuser/pots/W-Ta-Cr-V"
+            result = emit_pack(
+                PackRequest(
+                    family=DEFAULT_WTACRV,
+                    pack_dir=pack_dir,
+                    pot_dir=Path(pot_path),
+                    include_sqs=False,
+                    include_metropolis=True,
+                    include_vacancy=False,
+                    include_sia=False,
+                    metro_params={"expected_natoms": 16, "nprocs": 4},
+                )
+            )
+            self.assertIn("metropolis", result.stage_dirs)
+            self.assertTrue((pack_dir / "02_metropolis" / "run_metropolis.py").is_file())
+            manifest = (pack_dir / "02_metropolis" / "manifest.json").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn(pot_path.replace("\\", "/"), manifest)
+            lock = (pack_dir / "potential.lock.json").read_text(encoding="utf-8")
+            self.assertIn("deferred:", lock)
+
 
 if __name__ == "__main__":
     unittest.main()

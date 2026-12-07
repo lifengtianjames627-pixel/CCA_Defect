@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ..manifest import Manifest, StageIO, StageName, previous_artifact
-from ..potential import PotentialRef, resolve_potential
+from ..potential import PotentialRef, resolve_potential, resolve_potential_for_emit
 from .base import StageConfig, StageContext, StageResult, StageRunner
 from .vacancy_driver import CASES_DIRNAME, CSV_NAME, csv_fields
 
@@ -127,7 +127,7 @@ class VacancyStage(StageRunner):
         if pot is None:
             pot_dir = cfg.params.get("pot_dir") or cfg.env.get("POT_DIR")
             if pot_dir:
-                pot = resolve_potential(PotentialRef(pot_dir=Path(str(pot_dir))))
+                pot = resolve_potential_for_emit(PotentialRef(pot_dir=Path(str(pot_dir))))
             else:
                 raise ValueError("Vacancy stage requires ctx.potential or POT_DIR")
 
@@ -145,7 +145,7 @@ class VacancyStage(StageRunner):
             params["aged"] = cfg.params.get("aged") or cfg.env.get("AGED") or ""
 
         params_with_pot = dict(params)
-        params_with_pot["pot_dir"] = str(pot.pot_dir)
+        params_with_pot["pot_dir"] = pot.pot_dir_for_jobs()
         (work / CONFIG_OUT).write_text(
             json.dumps(params_with_pot, indent=2) + "\n", encoding="utf-8"
         )
@@ -192,7 +192,7 @@ class VacancyStage(StageRunner):
             ),
             params=params_with_pot,
             env_echo={
-                "POT_DIR": str(pot.pot_dir),
+                "POT_DIR": pot.pot_dir_for_jobs(),
                 "LMP": ctx.lmp,
                 "SAMPLES_PER_ELEMENT": str(params["samples_per_element"]),
                 "SITE_SEED": str(params["site_seed"]),

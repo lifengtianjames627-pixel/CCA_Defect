@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ..manifest import Manifest, StageIO, StageName, previous_artifact
-from ..potential import PotentialRef, resolve_potential
+from ..potential import PotentialRef, resolve_potential, resolve_potential_for_emit
 from .base import StageConfig, StageContext, StageResult, StageRunner
 from .sia_driver import (
     EXCLUDED_GEOMETRY_FIELDS,
@@ -111,7 +111,7 @@ class SiaStage(StageRunner):
         if pot is None:
             pot_dir = cfg.params.get("pot_dir") or cfg.env.get("POT_DIR")
             if pot_dir:
-                pot = resolve_potential(PotentialRef(pot_dir=Path(str(pot_dir))))
+                pot = resolve_potential_for_emit(PotentialRef(pot_dir=Path(str(pot_dir))))
             else:
                 raise ValueError("SIA stage requires ctx.potential or POT_DIR")
 
@@ -133,7 +133,7 @@ class SiaStage(StageRunner):
         pair_name = pair_csv_name(anneal_k)
 
         params_with_pot = dict(params)
-        params_with_pot["pot_dir"] = str(pot.pot_dir)
+        params_with_pot["pot_dir"] = pot.pot_dir_for_jobs()
         (work / CONFIG_OUT).write_text(
             json.dumps(params_with_pot, indent=2) + "\n", encoding="utf-8"
         )
@@ -183,7 +183,7 @@ class SiaStage(StageRunner):
             ),
             params=params_with_pot,
             env_echo={
-                "POT_DIR": str(pot.pot_dir),
+                "POT_DIR": pot.pot_dir_for_jobs(),
                 "LMP": ctx.lmp,
                 "ANNEAL_K": str(params["anneal_k"]),
                 "INSERTS_PER_ELEMENT": str(params["inserts_per_element"]),

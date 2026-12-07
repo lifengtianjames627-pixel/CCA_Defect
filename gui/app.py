@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 
 from rcca_workflow.family import DEFAULT_WTACRV, ElementSpec, Family  # noqa: E402
 from rcca_workflow.pack import PackRequest, emit_pack, zip_pack  # noqa: E402
-from rcca_workflow.potential import PotentialRef, resolve_potential  # noqa: E402
+from rcca_workflow.potential import PotentialRef, resolve_potential_for_emit  # noqa: E402
 from rcca_workflow.stages.sqs import default_cif_path  # noqa: E402
 
 
@@ -181,11 +181,18 @@ def page_family() -> None:
     pot_dir = str(st.session_state.pot_dir).strip()
     if pot_dir:
         try:
-            resolved = resolve_potential(PotentialRef(pot_dir=Path(pot_dir)))
-            st.success(
-                f"Potential OK — tabgap=`{resolved.tabgap.name}`, "
-                f"eam=`{resolved.eam_fs.name}`, hash=`{resolved.content_hash[:12]}…`"
-            )
+            resolved = resolve_potential_for_emit(PotentialRef(pot_dir=Path(pot_dir)))
+            if resolved.content_hash.startswith("deferred:"):
+                st.info(
+                    f"POT_DIR `{resolved.pot_dir_for_jobs()}` will be written into the job pack. "
+                    "Files are resolved on your compute host when you run the drivers "
+                    "(one `.tabgap` + one `.eam.fs` in that folder)."
+                )
+            else:
+                st.success(
+                    f"Potential OK — tabgap=`{resolved.tabgap.name}`, "
+                    f"eam=`{resolved.eam_fs.name}`, hash=`{resolved.content_hash[:12]}…`"
+                )
         except Exception as exc:  # noqa: BLE001
             st.warning(f"POT_DIR not ready: {exc}")
 
