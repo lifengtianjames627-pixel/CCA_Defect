@@ -346,8 +346,17 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
                     key="mp_api_key",
                 )
             if st.button("Search selected databases", type="primary"):
+                status_lines = {db: st.empty() for db in databases}
+                for db in databases:
+                    status_lines[db].markdown(f"- **{db}:** searching…")
+
+                def _show(db: str, message: str) -> None:
+                    line = status_lines.get(db)
+                    if line is not None:
+                        line.markdown(f"- **{db}:** {message}")
+
                 try:
-                    st.session_state.db_hits = search_databases(
+                    hits, errors = search_databases(
                         databases,
                         mode,
                         elements=str(st.session_state.get("db_elements", "")),
@@ -357,8 +366,12 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
                         prototype=str(st.session_state.get("db_proto", "")),
                         mp_api_key=str(st.session_state.get("mp_api_key", "")),
                         limit=int(limit),
+                        on_progress=_show,
                     )
-                    if not st.session_state.db_hits:
+                    st.session_state.db_hits = hits
+                    if errors and not hits:
+                        st.error("; ".join(errors))
+                    elif not hits:
                         st.warning("No structures matched.")
                 except Exception as exc:  # noqa: BLE001
                     st.session_state.db_hits = []

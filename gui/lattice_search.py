@@ -12,8 +12,9 @@ AFLOW stays in ``legacy_icet_sqs/``.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 import requests
 
@@ -53,8 +54,14 @@ def search_databases(
     prototype: str = "",
     mp_api_key: str = "",
     limit: int = 15,
-) -> list[LatticeHit]:
-    """Query the selected databases. A typed MP key overrides the public default."""
+    on_progress: Callable[[str, str], None] | None = None,
+) -> tuple[list[LatticeHit], list[str]]:
+    """Query the selected databases in parallel. A typed MP key overrides the public default.
+
+    ``on_progress(database, message)`` runs on the caller thread when a search
+    starts and when that database finishes. Returns hits plus one error string
+    per failed database.
+    """
     elems = elements.split()
     if mode == "Search mineral":
         spec = PROTOTYPES.get(prototype)
@@ -64,23 +71,39 @@ def search_databases(
         space_group = spec["sg"]
         mode = "Space group + elements"
 
-    hits: list[LatticeHit] = []
-    errors: list[str] = []
-    for db in databases:
+    def _one(db: str) -> tuple[str, list[LatticeHit], str | None]:
         try:
             if db == "COD":
-                hits.extend(_search_cod(mode, elems, formula, structure_id, space_group, limit))
+                found = _search_cod(mode, elems, formula, structure_id, space_group, limit)
             elif db == "MC3D":
-                hits.extend(_search_mc3d(mode, elems, formula, structure_id, space_group, limit))
+                found = _search_mc3d(mode, elems, formula, structure_id, space_group, limit)
             elif db == "Materials Project":
-                hits.extend(
-                    _search_mp(mode, elems, formula, structure_id, space_group, mp_api_key, limit)
-                )
+                found = _search_mp(mode, elems, formula, structure_id, space_group, mp_api_key, limit)
+            else:
+                raise ValueError(f"Unknown database {db}")
         except Exception as exc:  # noqa: BLE001
-            errors.append(f"{db}: {exc}")
-    if not hits and errors:
-        raise RuntimeError("; ".join(errors))
-    return hits
+            return db, [], str(exc)
+        return db, found, None
+
+    hits: list[LatticeHit] = []
+    errors: list[str] = []
+    if not databases:
+        return hits, errors
+    for db in databases:
+        if on_progress:
+            on_progress(db, "searching…")
+    with ThreadPoolExecutor(max_workers=len(databases)) as pool:
+        futures = [pool.submit(_one, db) for db in databases]
+        for future in as_completed(futures):
+            db, found, err = future.result()
+            hits.extend(found)
+            if err:
+                errors.append(f"{db}: {err}")
+                if on_progress:
+                    on_progress(db, f"failed — {err}")
+            elif on_progress:
+                on_progress(db, f"{len(found)} structures")
+    return hits, errors
 
 
 def fetch_cif(hit: LatticeHit, *, mp_api_key: str = "") -> bytes:
