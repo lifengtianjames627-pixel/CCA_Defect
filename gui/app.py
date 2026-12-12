@@ -54,28 +54,44 @@ _HERO = """
 .stTabs [data-baseweb="tab-list"] {
   gap: 0.35rem;
   border-bottom: 1px solid #E4DDD0;
-}
-.stTabs [data-baseweb="tab"] {
   background: transparent;
-  border-radius: 8px 8px 0 0;
+}
+.stTabs button[data-baseweb="tab"] {
+  background-color: transparent !important;
+  border-radius: 0 !important;
   padding: 0.45rem 0.85rem;
   color: #3D4A57;
-  border-bottom: 2px solid transparent;
 }
-.stTabs [data-baseweb="tab"]:hover {
-  background: #F3EFE6;
+.stTabs button[data-baseweb="tab"]:hover {
   color: #1C2430;
+  background-color: transparent !important;
 }
-.stTabs [aria-selected="true"] {
-  background: transparent !important;
+.stTabs button[data-baseweb="tab"][aria-selected="true"],
+.stTabs button[data-baseweb="tab"][aria-selected="true"]:hover,
+.stTabs button[data-baseweb="tab"][aria-selected="true"]:focus {
+  background-color: transparent !important;
   color: #0F6E6B !important;
-  border-bottom: 2px solid #0F6E6B !important;
+  box-shadow: none !important;
 }
-.stTabs [data-baseweb="tab-highlight"] { display: none; }
-.stTabs [data-baseweb="tab"]:focus,
-.stTabs [data-baseweb="tab"]:focus-visible {
-  outline: none;
-  box-shadow: none;
+.stTabs button[data-baseweb="tab"] p {
+  font-weight: 500;
+}
+.stTabs button[data-baseweb="tab"][aria-selected="true"] p {
+  color: #0F6E6B !important;
+}
+/* Streamlit paints the selected tab as a solid primary-color slab.
+   Keep that element, but flatten it into a 2px underline. */
+.stTabs [data-baseweb="tab-highlight"] {
+  background-color: #0F6E6B !important;
+  height: 2px !important;
+  border-radius: 0 !important;
+  top: auto !important;
+  bottom: 0 !important;
+}
+.stTabs button[data-baseweb="tab"]:focus,
+.stTabs button[data-baseweb="tab"]:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 div[data-testid="stExpander"] {
   border: 1px solid #D5E6E4;
