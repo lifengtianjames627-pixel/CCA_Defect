@@ -35,6 +35,8 @@ PROTOTYPES: dict[str, dict[str, str]] = {
 
 @dataclass(frozen=True)
 class LatticeHit:
+    """One search row: which database, its record id, and the label shown in the GUI."""
+
     source: str
     record_id: str
     label: str
@@ -52,6 +54,7 @@ def search_databases(
     mp_api_key: str = "",
     limit: int = 15,
 ) -> list[LatticeHit]:
+    """Query the selected databases. A typed MP key overrides the public default."""
     elems = elements.split()
     if mode == "Search mineral":
         spec = PROTOTYPES.get(prototype)
@@ -81,6 +84,7 @@ def search_databases(
 
 
 def fetch_cif(hit: LatticeHit, *, mp_api_key: str = "") -> bytes:
+    """Download or rebuild a CIF for one search hit. Called only after Load structure."""
     if hit.source == "COD":
         response = requests.get(f"{_COD}/{hit.record_id}.cif", headers=_HEADERS, timeout=40)
         response.raise_for_status()
@@ -93,6 +97,7 @@ def fetch_cif(hit: LatticeHit, *, mp_api_key: str = "") -> bytes:
 
 
 def _search_cod(mode, elems, formula, structure_id, space_group, limit) -> list[LatticeHit]:
+    """COD result API. Same ``el*`` / ``strictmin`` query shape as the ICET-SQS GUI."""
     params: dict[str, str] = {"format": "json", "detail": "1"}
     if mode == "Elements":
         _cod_elements(params, elems)
@@ -126,6 +131,7 @@ def _search_cod(mode, elems, formula, structure_id, space_group, limit) -> list[
 
 
 def _cod_elements(params: dict[str, str], elems: list[str]) -> None:
+    """Add one COD ``elN`` parameter per element and lock the element count."""
     if not elems:
         raise ValueError("Enter element symbols separated by spaces")
     for i, el in enumerate(elems, start=1):
@@ -135,6 +141,7 @@ def _cod_elements(params: dict[str, str], elems: list[str]) -> None:
 
 
 def _search_mc3d(mode, elems, formula, structure_id, space_group, limit) -> list[LatticeHit]:
+    """MC3D via the public OPTIMADE endpoint. Element filters must be quoted."""
     if mode == "Formula":
         elems = _elements_from_formula(formula)
     if mode == "Structure ID":
@@ -170,6 +177,7 @@ def _search_mc3d(mode, elems, formula, structure_id, space_group, limit) -> list
 
 
 def _mc3d_cif(record_id: str) -> bytes:
+    """Turn one MC3D structure (lattice, species, Cartesian sites) into CIF text."""
     response = requests.get(
         _MC3D,
         params={
@@ -198,6 +206,7 @@ def _mc3d_cif(record_id: str) -> bytes:
 
 
 def _mp_key(api_key: str) -> str:
+    """Use the visitor's key when one was typed; otherwise the key shipped with the app."""
     key = (api_key or "").strip() or _DEFAULT_MP_API_KEY
     if not key:
         raise ValueError("Materials Project needs an API key")
@@ -205,6 +214,7 @@ def _mp_key(api_key: str) -> str:
 
 
 def _search_mp(mode, elems, formula, structure_id, space_group, api_key, limit) -> list[LatticeHit]:
+    """Materials Project summary search through ``MPRester``."""
     api_key = _mp_key(api_key)
     try:
         from mp_api.client import MPRester
@@ -241,6 +251,7 @@ def _search_mp(mode, elems, formula, structure_id, space_group, api_key, limit) 
 
 
 def _mp_cif(api_key: str, material_id: str) -> bytes:
+    """Fetch one Materials Project structure and write it as a CIF."""
     from mp_api.client import MPRester
     from pymatgen.io.cif import CifWriter
 
@@ -250,6 +261,7 @@ def _mp_cif(api_key: str, material_id: str) -> bytes:
 
 
 def _elements_from_formula(formula: str) -> list[str]:
+    """Split a formula such as ``NaCl`` or ``Na Cl`` into element symbols."""
     text = formula.replace(",", " ")
     tokens = []
     for part in text.split():

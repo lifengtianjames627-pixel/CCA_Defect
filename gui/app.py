@@ -51,16 +51,31 @@ _HERO = """
   line-height: 1.15;
 }
 .rcca-hero p { margin: 0; font-size: 0.98rem; opacity: 0.95; }
-.stTabs [data-baseweb="tab-list"] { gap: 0.45rem; }
+.stTabs [data-baseweb="tab-list"] {
+  gap: 0.35rem;
+  border-bottom: 1px solid #E4DDD0;
+}
 .stTabs [data-baseweb="tab"] {
-  background: #E5F1F0;
-  border-radius: 999px;
-  padding: 0.4rem 0.9rem;
-  color: #0F6E6B;
+  background: transparent;
+  border-radius: 8px 8px 0 0;
+  padding: 0.45rem 0.85rem;
+  color: #3D4A57;
+  border-bottom: 2px solid transparent;
+}
+.stTabs [data-baseweb="tab"]:hover {
+  background: #F3EFE6;
+  color: #1C2430;
 }
 .stTabs [aria-selected="true"] {
-  background: #0F6E6B !important;
-  color: #F7F4EE !important;
+  background: transparent !important;
+  color: #0F6E6B !important;
+  border-bottom: 2px solid #0F6E6B !important;
+}
+.stTabs [data-baseweb="tab-highlight"] { display: none; }
+.stTabs [data-baseweb="tab"]:focus,
+.stTabs [data-baseweb="tab"]:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 div[data-testid="stExpander"] {
   border: 1px solid #D5E6E4;
@@ -78,6 +93,7 @@ div[data-testid="stExpander"] {
 
 
 def _init_state() -> None:
+    """Fill session state once: demo alloy, stage parameters, and pack flags."""
     if "family_rows" not in st.session_state:
         st.session_state.family_rows = [
             {
@@ -133,6 +149,7 @@ def _init_state() -> None:
 
 
 def _parse_rep(text: str) -> list[int]:
+    """Parse a supercell repeat such as ``2,2,2`` into three integers."""
     parts = [p.strip() for p in text.replace("×", ",").split(",") if p.strip()]
     if len(parts) != 3:
         raise ValueError("supercell_rep must be three integers, e.g. 2,2,2 or 14,14,14")
@@ -140,6 +157,7 @@ def _parse_rep(text: str) -> list[int]:
 
 
 def _parse_cutoffs(text: str) -> list[float]:
+    """Parse comma-separated cluster cutoffs in angstroms."""
     parts = [p.strip() for p in text.split(",") if p.strip()]
     if not parts:
         raise ValueError("cutoffs required")
@@ -147,6 +165,7 @@ def _parse_cutoffs(text: str) -> list[float]:
 
 
 def build_family_from_ui() -> Family:
+    """Build a Family from the element table. Fractions that drift off 1 are rescaled."""
     rows = st.session_state.family_rows
     elements = []
     for row in rows:
@@ -192,6 +211,7 @@ def _load_demo_wtacrv() -> None:
 
 
 def page_family() -> None:
+    """Family tab: alloy identity, POT_DIR, LAMMPS/MPI commands, and the element table."""
     st.subheader("Family & runtime")
     st.caption(
         "Family = element set + potential identity. Composition = molar fractions inside that family."
@@ -249,6 +269,7 @@ def page_family() -> None:
 
 
 def _active_cif() -> tuple[Path | bytes, str]:
+    """Return the loaded structure bytes, or the bundled bcc W CIF, plus a file suffix."""
     upload = st.session_state.get("sqs_cif_upload")
     if upload is not None:
         return upload, Path(st.session_state.get("sqs_cif_name", "upload.cif")).suffix
@@ -256,6 +277,7 @@ def _active_cif() -> tuple[Path | bytes, str]:
 
 
 def page_stage1() -> None:
+    """Stage 1 tab: load a parent lattice, search databases, and set SQS parameters."""
     st.subheader("Stage 1 — SQS")
     with st.expander("How this step works", expanded=False):
         st.markdown(
@@ -403,6 +425,7 @@ Open the finished POSCAR in **OVITO** on your computer for publication figures.
 
 
 def page_stage2() -> None:
+    """Stage 2 tab: Metropolis aging temperature, rounds, and the swap schematic."""
     st.subheader("Stage 2 — Metropolis aging")
     with st.expander("How this step works", expanded=False):
         st.markdown(
@@ -433,6 +456,7 @@ MPI ranks, and the stop rules that go into `run_metropolis.py`.
 
 
 def page_stage3() -> None:
+    """Stage 3 tab: vacancy and SIA sample counts, seeds, and the pair schematic."""
     st.subheader("Stage 3 — Vacancy & SIA")
     with st.expander("How this step works", expanded=False):
         st.markdown(
@@ -471,6 +495,7 @@ Inspect relaxed cells in **OVITO**; this app does not render LAMMPS trajectories
 
 
 def _sqs_params() -> dict:
+    """SQS driver parameters. A loaded CIF is copied into the pack; otherwise the stage default is used."""
     rep = _parse_rep(st.session_state.sqs_rep)
     params = {
         "supercell_rep": rep,
@@ -493,6 +518,7 @@ def _sqs_params() -> dict:
 
 
 def _metro_params() -> dict:
+    """Metropolis aging parameters written into the stage-2 driver."""
     return {
         "temperature_k": float(st.session_state.metro_T),
         "nprocs": int(st.session_state.metro_nprocs),
@@ -506,6 +532,7 @@ def _metro_params() -> dict:
 
 
 def _vac_params() -> dict:
+    """Vacancy formation-energy sample counts and seeds."""
     return {
         "samples_per_element": int(st.session_state.vac_samples),
         "site_seed": int(st.session_state.vac_seed),
@@ -515,6 +542,7 @@ def _vac_params() -> dict:
 
 
 def _sia_params() -> dict:
+    """SIA insertion, anneal, and quench parameters."""
     return {
         "anneal_k": float(st.session_state.sia_anneal),
         "inserts_per_element": int(st.session_state.sia_inserts),
@@ -527,6 +555,7 @@ def _sia_params() -> dict:
 
 
 def page_export() -> None:
+    """Pack tab: choose stages, emit the job folder, and offer a zip download."""
     st.subheader("Pack export")
     st.caption("Writes a chained folder you can copy to a cluster. Optional zip download.")
 
@@ -599,6 +628,7 @@ def page_export() -> None:
 
 
 def main() -> None:
+    """Render the hero, quick start, and the five workflow tabs."""
     _init_state()
     st.markdown(_HERO, unsafe_allow_html=True)
     with st.expander("Quick start", expanded=True):

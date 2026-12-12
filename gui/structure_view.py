@@ -21,6 +21,7 @@ import streamlit as st
 
 
 def load_atoms(source: Path | bytes, *, suffix: str = ".cif"):
+    """Read a CIF or POSCAR from a path or from uploaded bytes into an ASE Atoms object."""
     from ase.io import read
 
     if isinstance(source, (bytes, bytearray)):
@@ -29,6 +30,7 @@ def load_atoms(source: Path | bytes, *, suffix: str = ".cif"):
 
 
 def _ase_format(suffix: str) -> str:
+    """Map a file suffix to the ASE reader name. Unknown suffixes are treated as CIF."""
     suf = suffix.lower()
     if suf in {".cif", "cif"}:
         return "cif"
@@ -58,6 +60,7 @@ def show_structure(source: Path | bytes, *, suffix: str = ".cif", height: int = 
 
 
 def _try_py3dmol(atoms, *, height: int) -> bool:
+    """Embed an interactive py3Dmol view. Return False when the package is missing."""
     try:
         import py3Dmol
     except ImportError:
@@ -74,6 +77,7 @@ def _try_py3dmol(atoms, *, height: int) -> bool:
 
 
 def _xyz_block(atoms) -> str:
+    """Serialize positions as an XYZ block, which is what py3Dmol ingests."""
     lines = [str(len(atoms)), "rcca preview"]
     for atom in atoms:
         x, y, z = atom.position
@@ -82,6 +86,7 @@ def _xyz_block(atoms) -> str:
 
 
 def _matplotlib_fallback(atoms) -> None:
+    """Static 3D scatter used only when py3Dmol is not installed."""
     import matplotlib.pyplot as plt
 
     fig = plt.figure(figsize=(5.2, 4.2))
